@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: leetcode-postgres
+    environment:
+      POSTGRES_USER: leetcode
+      POSTGRES_PASSWORD: leetcode
+      POSTGRES_DB: leetcode
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/sql
+
+  trino:
+    image: trinodb/trino:470
+    container_name: leetcode-trino
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
