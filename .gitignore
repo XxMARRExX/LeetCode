@@ -7,3 +7,6 @@ __pycache__/
 
 # Enunciados descargados con new-sql.sh --readme
 sql/*/README.md
+
+# Documentación descargada (PDFs)
+sql/doc/
