@@ -4,3 +4,6 @@
 # Python (para más adelante)
 .venv/
 __pycache__/
+
+# Enunciados descargados con new-sql.sh --readme
+sql/*/README.md

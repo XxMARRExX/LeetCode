@@ -1,20 +1,34 @@
 #!/usr/bin/env bash
 # Crea sql/<número>-<slug>/schema.sql desde LeetCode y lo carga en Postgres si está levantado.
-# Uso: ./new-sql.sh <url-o-slug>
+# Con -r/--readme guarda también el enunciado en README.md (no se sube a git).
+# Uso: ./new-sql.sh [-r] <url-o-slug>
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-  echo "Uso: $0 <url-o-slug>   (p. ej. https://leetcode.com/problems/find-customer-referee/)" >&2
+readme=false
+input=""
+for arg in "$@"; do
+  case "$arg" in
+    -r|--readme) readme=true ;;
+    *) input="$arg" ;;
+  esac
+done
+
+if [[ -z "$input" ]]; then
+  echo "Uso: $0 [-r] <url-o-slug>   (p. ej. https://leetcode.com/problems/find-customer-referee/)" >&2
+  exit 1
+fi
+if $readme && ! command -v pandoc > /dev/null; then
+  echo "--readme necesita pandoc (brew install pandoc)." >&2
   exit 1
 fi
 
 # Acepta la URL completa o solo el slug
-slug=$(sed -E 's#^https?://[^/]+/problems/##; s#/.*$##' <<< "$1")
+slug=$(sed -E 's#^https?://[^/]+/problems/##; s#/.*$##' <<< "$input")
 
 response=$(curl -sf https://leetcode.com/graphql \
   -H 'Content-Type: application/json' \
   -H 'Referer: https://leetcode.com' \
-  -d "{\"query\":\"query q(\$s:String!){question(titleSlug:\$s){questionFrontendId mysqlSchemas}}\",\"variables\":{\"s\":\"$slug\"}}")
+  -d "{\"query\":\"query q(\$s:String!){question(titleSlug:\$s){questionFrontendId title difficulty content mysqlSchemas}}\",\"variables\":{\"s\":\"$slug\"}}")
 
 id=$(jq -r '.data.question.questionFrontendId // empty' <<< "$response")
 if [[ -z "$id" ]]; then
@@ -35,6 +49,14 @@ fi
 mkdir -p "$dir"
 jq -r '.data.question.mysqlSchemas[] + ";"' <<< "$response" > "$dir/schema.sql"
 echo "Creado $dir/schema.sql"
+
+if $readme; then
+  {
+    jq -r '.data.question | "# \(.questionFrontendId). \(.title)\n\n\(.difficulty) · https://leetcode.com/problems/'"$slug"'/\n"' <<< "$response"
+    jq -r '.data.question.content' <<< "$response" | pandoc -f html -t gfm --wrap=none
+  } > "$dir/README.md"
+  echo "Creado $dir/README.md"
+fi
 
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx leetcode-postgres; then
   docker exec -i leetcode-postgres psql -q -U leetcode -d leetcode -v ON_ERROR_STOP=1 < "$dir/schema.sql"
