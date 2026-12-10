@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea sql/<número>-<slug>/schema.sql desde LeetCode y lo carga en Postgres si está levantado.
+# Crea sql/<número>-<slug>/schema.sql desde LeetCode (se carga aparte con load-sql.sh).
 # Con -r/--readme guarda también el enunciado en README.md (no se sube a git).
 # Uso: ./new-sql.sh [-r] <url-o-slug>
 set -euo pipefail
@@ -58,9 +58,4 @@ if $readme; then
   echo "Creado $dir/README.md"
 fi
 
-if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx leetcode-postgres; then
-  docker exec -i leetcode-postgres psql -q -U leetcode -d leetcode -v ON_ERROR_STOP=1 < "$dir/schema.sql"
-  echo "Schema cargado en Postgres."
-else
-  echo "Postgres no está levantado; carga el schema luego (docker compose up -d)."
-fi
+echo "Cárgalo en Postgres con: ./load-sql.sh $id"
