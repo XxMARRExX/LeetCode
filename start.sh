@@ -15,3 +15,5 @@ echo "Postgres listo en localhost:5432."
 
 code .
 open -a Claude
+
+open -a Dataflare
